@@ -1,0 +1,46 @@
+.rec-card {
+  padding: 1rem;
+  border: 2px solid black;
+  border-radius: 5%;
+  width: 250px;
+  text-align: center;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.08);
+  font-size: small;
+  transition: .1s ease-in-out;
+}
+
+.rec-card:hover {
+    scale: 1.02;
+}
+  
+.rec-image-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 10px;
+}
+  
+.rec-image {
+  max-width: 200px;
+  object-fit: contain; 
+  display: block;
+}
+
+.rec-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  width: 100%;
+}
+
+.rec-bottom-strip {
+    font-size: 0.75rem;
+    padding: 4px 8px;
+    display: flex;
+    justify-content: space-evenly;
+    border-bottom-left-radius: 0.75rem;
+    border-bottom-right-radius: 0.75rem;
+  }
