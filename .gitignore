@@ -1,0 +1,22 @@
+# image database
+augmented_pics/
+pics/
+shoos/
+feetflix/
+360-images/
+data/
+
+# pickle files
+sneak_feats.pkl
+sneak_ft.pkl
+sneaker_color_features.pkl
+sneaker_feature.npy
+
+# StockX __NEXT_DATA__
+next_data_debug.json
+
+# virtual env & junks
+backend/venv/
+venv/
+.DS_Store
+__pycache__/
