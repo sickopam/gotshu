@@ -1,10 +1,9 @@
-# How to
-
 ## Recommended
 - python 3.11
 
 ## Main directory
 - pip install -r requirements.txt
+- unzip sneak_ft.pkl.zip
 
 ## Backend
 - cd backend
