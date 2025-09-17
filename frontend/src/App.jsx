@@ -65,7 +65,7 @@ function Typewriter() {
   }, [phase, charIndex]);
 
   return (
-    <h1 className={`typewriter ${phase === "fade" ? "centered-final" : ""}`}>
+    <h2 className={`typewriter ${phase === "fade" ? "centered-final" : ""}`}>
       {phase === "fade" ? (
         <>
           <span className="fade-out">I </span>GotShu<span className="fade-out">.</span>
@@ -78,7 +78,7 @@ function Typewriter() {
           )} */}
         </>
       )}
-    </h1>
+    </h2>
   );
 }
 
@@ -150,10 +150,10 @@ function App() {
       )}
 
       {match && (
-        <div className="rec-section">
-          <h4>Got em.</h4>
+        <div className="rec-section" style={{gap:"1rem"}}>
+          <h2 style={{margin:0}}>Got em.</h2>
           <a href={match.url} target="_blank" style={{color:"#E40078"}}>"{match.name}"</a>
-          <p><strong>Similarity:</strong> {(match.similarity * 100).toFixed(1)}%</p>
+          {/* <p><strong>Similarity:</strong> {(match.similarity * 100).toFixed(1)}%</p> */}
           <div className="price-date">
             <span>~${match.price}</span>
             <span>{dateFormat(match.release)}</span>
@@ -166,7 +166,7 @@ function App() {
           <h2>Recommendations:</h2>
           <div className="rec-list">
             {recommendations.map((item, i) => (
-              <Recommend key={i} sneaker={item} backendUrl={BACKEND_URL} />
+              <Recommend key={i} sneaker={item} />
             ))}
           </div>
         </div>

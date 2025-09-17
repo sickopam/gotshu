@@ -1,12 +1,24 @@
+import os
+import firebase_admin
+from firebase_admin import credentials, storage
+from dotenv import load_dotenv
 from flask import Flask, request, jsonify, send_from_directory, send_file
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
-import os
 from model.model import load_data, analyze_sneaker
+
+load_dotenv()
+service_acc_path = os.environ.get("FIREBASE_SERVICE_ACCOUNT_KEY")
+buck = os.environ.get("FIREBASE_STORAGE_BUCKET")
+
+cred = credentials.Certificate(service_acc_path)
+firebase_admin.initialize_app(cred, {'storageBucket': buck})
+
+bucket = storage.bucket()
 
 # cors config
 app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": "http://localhost:5173"}}, 
+CORS(app, resources={r"/api/*": {"origins": "http://localhost:5174"}}, 
      supports_credentials=True,
      methods=["GET", "POST", "OPTIONS"],
      allow_headers=["Content-Type"])
@@ -14,7 +26,6 @@ CORS(app, resources={r"/api/*": {"origins": "http://localhost:5173"}},
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, '..', 'static', 'uploads')
 REACT_BUILD_DIR = os.path.join(BASE_DIR, '..', 'frontend', 'dist')
-IMAGE_FOLDER = os.path.abspath(os.path.join(BASE_DIR, '..', '360-images'))
 
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -40,7 +51,7 @@ def api_recommend():
     img_file.save(filepath)
 
     try:
-        result = analyze_sneaker(filepath, flat_ft, brand_map, sneaker_df, top_n=3)
+        result = analyze_sneaker(filepath, flat_ft, brand_map, sneaker_df, bucket, top_n=3)
         print(result)
         return jsonify({
             "input_image": f"/{filepath}",
@@ -50,20 +61,6 @@ def api_recommend():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-
-# fetch image from 360-images
-@app.route('/images/<path:filename>')
-def serve_sneaker_image(filename):
-    full_path = os.path.join(IMAGE_FOLDER, filename)
-    print("Resolved path:", full_path)
-
-    if not os.path.exists(full_path):
-        return jsonify({"error": "Image not found"}), 404
-
-    try:
-        return send_file(full_path, mimetype="image/jpeg")
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
     
 @app.route('/test-image-direct')
 def test_image_direct():

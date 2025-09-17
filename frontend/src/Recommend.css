@@ -10,16 +10,16 @@
 }
 
 .rec-card:hover {
-    scale: 1.02;
+  scale: 1.02;
 }
-  
+
 .rec-image-wrapper {
   display: flex;
   justify-content: center;
   padding: 8px;
   border-radius: 10px;
 }
-  
+
 .rec-image {
   max-width: 200px;
   object-fit: contain; 
@@ -37,10 +37,26 @@
 }
 
 .rec-bottom-strip {
-    font-size: 0.75rem;
-    padding: 4px 8px;
-    display: flex;
-    justify-content: space-evenly;
-    border-bottom-left-radius: 0.75rem;
-    border-bottom-right-radius: 0.75rem;
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  display: flex;
+  justify-content: space-evenly;
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+}
+
+@media (min-width: 1200px) {
+  .rec-card {
+    width: 200px; /* Shrink the card width */
+    padding: 0.75rem; /* Reduce padding */
+    font-size: x-small; /* Make the font smaller */
   }
+
+  .rec-image {
+    max-width: 150px; /* Shrink the image size */
+  }
+
+  .rec-list {
+    gap: 1.5rem; /* Reduce the gap between cards */
+  }
+}

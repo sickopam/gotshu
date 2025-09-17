@@ -1,7 +1,7 @@
 import React from "react";
 import "./Recommend.css";
 
-function Recommend({ sneaker, backendUrl }) {
+function Recommend({ sneaker }) {
   function formatReleaseDate(dateString) {
     if (!dateString) return "N/A";
     const date = new Date(dateString);
@@ -22,7 +22,7 @@ function Recommend({ sneaker, backendUrl }) {
       <strong>{sneaker.name}</strong>
       <div className="rec-image-wrapper">
         <img
-          src={`${backendUrl}/images/${sneaker.image}`}
+          src={sneaker.image}
           alt={sneaker.name}
           className="rec-image"
         />

@@ -5,6 +5,7 @@ import pickle
 import pandas as pd
 from sklearn.metrics.pairwise import cosine_similarity
 import tensorflow as tf
+from firebase_admin import storage
 from tensorflow.keras.applications import ResNet50
 from tensorflow.keras.applications.resnet50 import preprocess_input
 from tensorflow.keras.preprocessing import image
@@ -53,10 +54,21 @@ def get_metadata(path, sneaker_df):
 
 # load serialized data
 def load_data():
-    with open("../sneak_ft.pkl", "rb") as f:
-        sneak_ft = pickle.load(f)
+    try:
+        bucket = storage.bucket()
+        blob = bucket.blob('sneak_ft.pkl')
+        pkl_bytes = blob.download_as_bytes()
+        sneak_ft = pickle.loads(pkl_bytes)
+        print("Successfully loaded sneak_ft.pkl from Firebase.")
+    except Exception as e:
+        print(f"Error loading sneak_ft.pkl from Firebase: {e}")
+        return None, None, None
 
-    sneaker_df = pd.read_csv("../data/complete_snkz_final.csv")
+    try:
+        sneaker_df = pd.read_csv("../data/complete_snkz_final.csv")
+    except FileNotFoundError:
+        print("Error: complete_snkz_final.csv not found locally.")
+        return None, None, None
 
     # Flatten feature dict
     flat_ft = {}
@@ -94,7 +106,7 @@ def identify_sneaker(input_img_path, flat_ft, sneaker_df, threshold=0.93):
     }
 
 # different brand recs
-def recommend_diff_brand(input_img_path, flat_ft, brand_map, sneaker_df, top_n=3):
+def recommend_diff_brand(input_img_path, flat_ft, brand_map, sneaker_df, bucket, top_n=3):
     input_ft = extract_ft(input_img_path).reshape(1, -1)
 
     # vectorized similarity
@@ -129,12 +141,25 @@ def recommend_diff_brand(input_img_path, flat_ft, brand_map, sneaker_df, top_n=3
         if norm_name in seen_names:
             continue
         seen_names.add(norm_name)
-
-        rel_path = path.split("360-images/")[-1].replace("\\", "/")
+        
+        try:
+            model_dir = os.path.dirname(path)
+            first_img = os.path.join(model_dir, "img01.jpg")
+            
+            start_index = first_img.rfind("360-images")
+            blob_path = first_img[start_index:]
+            blob_path = blob_path.replace("\\", "/")
+            
+            blob = bucket.blob(blob_path)
+            img_url = blob.public_url
+        except Exception as e:
+            print(f"Could not generate URL for {first_img}: {e}")
+            img_url = ""
+        
         results.append({
             'name': meta["item_name"],
             'brand': brand,
-            'image': rel_path,
+            'image': img_url,
             'score': float(score),
             'price': meta["price"],
             'release': meta["release"],
@@ -147,11 +172,11 @@ def recommend_diff_brand(input_img_path, flat_ft, brand_map, sneaker_df, top_n=3
     return results
 
 # input img detection + recommendation
-def analyze_sneaker(input_img_path, flat_ft, brand_map, sneaker_df, top_n=3, threshold=0.93):
+def analyze_sneaker(input_img_path, flat_ft, brand_map, sneaker_df, bucket, top_n=3, threshold=0.93):
     match_result = identify_sneaker(input_img_path, flat_ft, sneaker_df, threshold=threshold)
     match_info = match_result if match_result["match"] else None
 
-    recs = recommend_diff_brand(input_img_path, flat_ft, brand_map, sneaker_df, top_n=top_n)
+    recs = recommend_diff_brand(input_img_path, flat_ft, brand_map, sneaker_df, bucket, top_n=top_n)
 
     return {
         "match": match_info,
