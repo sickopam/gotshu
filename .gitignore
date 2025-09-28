@@ -6,3 +6,19 @@ backend/venv/
 venv/
 .DS_Store
 __pycache__/
+
+# notebook
+color_extraction.ipynb
+data_cleaning.ipynb
+extract_resnet.ipynb
+fix_links.ipynb
+merge_database.ipynb
+notebook_database.ipynb
+notebook-aug.ipynb
+notebook.ipynb
+resnet_model.ipynb
+scores.ipynb
+scrape.ipynb
+sneaker_model.py
+stealthy_scrape.ipynb
+stockx_scrape.ipynb
