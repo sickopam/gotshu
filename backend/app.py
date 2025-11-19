@@ -1,43 +1,87 @@
 import os
+import time
+import json
+from datetime import datetime
+
 import firebase_admin
 from firebase_admin import credentials, storage
 from dotenv import load_dotenv
-from flask import Flask, request, jsonify, send_from_directory, send_file
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
+
 from model.model import load_data, analyze_sneaker
 
+
+# ---------------------------------------------------------
+# Environment & Firebase Initialization
+# ---------------------------------------------------------
 load_dotenv()
+
 service_acc_path = os.environ.get("FIREBASE_SERVICE_ACCOUNT_KEY")
-buck = os.environ.get("FIREBASE_STORAGE_BUCKET")
+bucket_name = os.environ.get("FIREBASE_STORAGE_BUCKET")
+
+if not service_acc_path or not os.path.exists(service_acc_path):
+    raise FileNotFoundError(
+        f"Firebase service account key not found. Expected at: {service_acc_path}"
+    )
 
 cred = credentials.Certificate(service_acc_path)
-firebase_admin.initialize_app(cred, {'storageBucket': buck})
-
+firebase_admin.initialize_app(cred, {
+    'storageBucket': bucket_name
+})
 bucket = storage.bucket()
 
-# cors config
+
+# ---------------------------------------------------------
+# Flask App Setup
+# ---------------------------------------------------------
 app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": "http://localhost:5174"}}, 
-     supports_credentials=True,
-     methods=["GET", "POST", "OPTIONS"],
-     allow_headers=["Content-Type"])
+app.url_map.strict_slashes = False
+
+CORS(app, resources={r"/api/*": {"origins": "http://localhost:5173"}})
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, '..', 'static', 'uploads')
-REACT_BUILD_DIR = os.path.join(BASE_DIR, '..', 'frontend', 'dist')
-
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
-# load model data once
+LOG_FILE = os.path.join(BASE_DIR, "results.json")
+
+
+# ---------------------------------------------------------
+# Load model data
+# ---------------------------------------------------------
 flat_ft, brand_map, sneaker_df = load_data()
 
 
-# api endpoint
+# ---------------------------------------------------------
+# Helper: append a result to results.json
+# ---------------------------------------------------------
+def log_result(entry):
+    try:
+        if not os.path.exists(LOG_FILE):
+            with open(LOG_FILE, "w") as f:
+                json.dump([entry], f, indent=4)
+            return
+
+        with open(LOG_FILE, "r") as f:
+            data = json.load(f)
+
+        data.append(entry)
+
+        with open(LOG_FILE, "w") as f:
+            json.dump(data, f, indent=4)
+
+    except Exception as e:
+        print("Logging failed:", e)
+
+
+# ---------------------------------------------------------
+# API Endpoint: Sneaker Recommendation
+# ---------------------------------------------------------
 @app.route('/api/recommend', methods=['POST'])
 def api_recommend():
-    print("Request received at /api/recommend")
 
     if 'image' not in request.files:
         return jsonify({"error": "No image provided"}), 400
@@ -46,45 +90,59 @@ def api_recommend():
     if img_file.filename == '':
         return jsonify({"error": "Empty filename"}), 400
 
+    # Get budget from form data (optional)
+    budget = request.form.get('budget', type=float)
+
     filename = secure_filename(img_file.filename)
     filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
     img_file.save(filepath)
 
     try:
-        result = analyze_sneaker(filepath, flat_ft, brand_map, sneaker_df, bucket, top_n=3)
-        print(result)
+        start = time.time()
+
+        result = analyze_sneaker(
+            filepath, 
+            flat_ft, 
+            brand_map, 
+            sneaker_df, 
+            bucket, 
+            top_n=3,
+            budget=budget  # Pass budget to analyzer
+        )
+
+        processing_time = time.time() - start
+
+        log_result({
+            # "timestamp": datetime.utcnow().isoformat() + "Z",
+            # "filename": filename,
+            "budget": budget,
+            "processing_time": processing_time,
+            "match": result.get("match"),
+            "recommendations": result.get("recommendations", [])
+        })
+
         return jsonify({
-            "input_image": f"/{filepath}",
-            "match": result["match"],
-            "recommendations": result["recommendations"]
-        }), 200
+            "match": result.get("match"),
+            "recommendations": result.get("recommendations", []),
+            "processing_time": processing_time,
+            "budget_applied": budget is not None
+        })
+
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-    
-@app.route('/test-image-direct')
-def test_image_direct():
-    full_path = os.path.abspath(os.path.join(BASE_DIR, 'static', 'test', 'img.jpg'))
-    print("Full path:", full_path)
 
-    if not os.path.exists(full_path):
-        return "File not found", 404
-
-    return send_file(full_path, mimetype="image/jpeg")
-
-@app.route('/api/health')
+# ---------------------------------------------------------
+# Health Check
+# ---------------------------------------------------------
+@app.route('/api/health', methods=['GET'])
 def health():
-    return jsonify({"status": "Sneaker recommender API is running."})
-
-# for frontend production
-@app.route('/', defaults={'path': ''})
-@app.route('/<path:path>')
-def serve_react_app(path):
-    full_path = os.path.join(REACT_BUILD_DIR, path)
-    if os.path.isfile(full_path):
-        return send_from_directory(REACT_BUILD_DIR, path)
-    return send_from_directory(REACT_BUILD_DIR, 'index.html')
+    return jsonify({"status": "Sneaker API running"})
 
 
+# ---------------------------------------------------------
+# Run App
+# ---------------------------------------------------------
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    # host="0.0.0.0" ensures Vite frontend can reach it
+    app.run(debug=True, host="0.0.0.0", port=5000)

@@ -6,6 +6,7 @@ backend/venv/
 venv/
 .DS_Store
 __pycache__/
+.env
 
 # notebook
 color_extraction.ipynb
@@ -22,3 +23,10 @@ scrape.ipynb
 sneaker_model.py
 stealthy_scrape.ipynb
 stockx_scrape.ipynb
+results.json
+sneak_ft_local.pkl
+
+# folder
+data/
+static/
+backend/static

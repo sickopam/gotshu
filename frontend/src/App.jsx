@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Recommend from "./Recommend";
+import BudgetForm from "./Budget";
 import "./App.css";
 import BullsEye from "./assets/bull.svg?react";
 import "./assets/fonts/Rock_Salt/RockSalt-Regular.ttf";
@@ -73,9 +74,6 @@ function Typewriter() {
       ) : (
         <>
           {text}
-          {/* {(phase === "typing1" || phase === "typing2" || phase === "deleting1") && (
-            <span className="cursor">|</span>
-          )} */}
         </>
       )}
     </h2>
@@ -88,19 +86,32 @@ function App() {
   const [match, setMatch] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [showBudgetForm, setShowBudgetForm] = useState(false);
+  const [pendingFile, setPendingFile] = useState(null);
 
-  const handleImageChange = async (e) => {
+  const handleImageSelect = (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    setImage(file);
-    setPreviewUrl(URL.createObjectURL(file));
+    setPendingFile(file);
+    setShowBudgetForm(true);
+  };
+
+  const handleBudgetSubmit = async (budgetValue) => {
+    if (!pendingFile) return;
+
+    setImage(pendingFile);
+    setPreviewUrl(URL.createObjectURL(pendingFile));
+    setShowBudgetForm(false);
     setLoading(true);
     setMatch(null);
     setRecommendations([]);
 
     const formData = new FormData();
-    formData.append("image", file);
+    formData.append("image", pendingFile);
+    if (budgetValue && budgetValue > 0) {
+      formData.append("budget", budgetValue);
+    }
 
     try {
       const response = await fetch(`${BACKEND_URL}/api/recommend`, {
@@ -124,8 +135,15 @@ function App() {
       console.error("Request failed:", err);
       alert("Error: " + err.message);
     }
-    console.log(match)
+
     setLoading(false);
+    setPendingFile(null);
+  };
+
+  const handleBudgetCancel = () => {
+    setShowBudgetForm(false);
+    setPendingFile(null);
+    document.getElementById("fileInput").value = "";
   };
 
   function dateFormat(dateString) {
@@ -143,6 +161,13 @@ function App() {
         <Typewriter />
       </div>
 
+      {showBudgetForm && (
+        <BudgetForm
+          onSubmit={handleBudgetSubmit}
+          onCancel={handleBudgetCancel}
+        />
+      )}
+
       {previewUrl && (
         <div className="preview-container">
           <img src={previewUrl} className="input" style={{ maxWidth: "200px", padding: "1rem" }} />
@@ -153,11 +178,17 @@ function App() {
         <div className="rec-section" style={{gap:"1rem"}}>
           <h2 style={{margin:0}}>Got em.</h2>
           <a href={match.url} target="_blank" style={{color:"#E40078"}}>"{match.name}"</a>
-          {/* <p><strong>Similarity:</strong> {(match.similarity * 100).toFixed(1)}%</p> */}
           <div className="price-date">
             <span>~${match.price}</span>
             <span>{dateFormat(match.release)}</span>
           </div>
+        </div>
+      )}
+
+      {!match && recommendations.length > 0 && (
+        <div className="rec-section" style={{gap:"1rem"}}>
+          <h2 style={{margin:0, color:"#666"}}>No exact match in your budget</h2>
+          <p style={{margin:0, fontSize:"0.9rem", color:"#888"}}>Check out these similar options below</p>
         </div>
       )}
 
@@ -177,8 +208,9 @@ function App() {
           type="file"
           id="fileInput"
           accept="image/*"
-          onChange={handleImageChange}
+          onChange={handleImageSelect}
           style={{ display: "none" }}
+          disabled={loading}
         />
         <label htmlFor="fileInput" className="upload-icon">
           <BullsEye />
